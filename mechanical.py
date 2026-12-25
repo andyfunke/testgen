@@ -425,7 +425,7 @@ def suite(book, scope, together=TIED, tell=lambda state: None, stop=lambda: Fals
     mine = [o for o in book['open'] if name in ('ROOT', o[1]) or o[1] not in book['owners']]
     if mine:
         return dict(tests=[], open=mine, never_shown=[], endings={}, alive=[])
-    units = [n for n, o in ops.items() if o['owner'] == name] if name != 'ROOT' else list(book['joins'])
+    units = [n for n, o in ops.items() if o['owner'] == name and 'opens' not in o] if name != 'ROOT' else list(book['joins'])
     if name in book['state']:
         units = [name]
     tests, open_, never, least, told_by, endings, alive, tried = [], [], [], 0, set(), {}, [], Counter()
@@ -436,14 +436,18 @@ def suite(book, scope, together=TIED, tell=lambda state: None, stop=lambda: Fals
         text = {o: versions.module(book, o) for o in dict.fromkeys(
             [ops[op['inner']]['owner'], ops[op['outer']]['owner']] if name == 'ROOT' else [name])}
         keeps = [o for o in text if o in book['state']]
+        rest = ''
         if name == 'ROOT':
             rows = enclosure.App(book, of, '\n'.join(text.values()))
             change = [*enclosure.joints(book, of)]
             wrong = [(words, None, '\n'.join({**text, **new}.values())) for words, new in change]
         else:
-            rows = enclosure.Rows(book, name, None if keeps else of)
-            wrong = enclosure.rivals(book, name, rows)
-            change = [(words, {name: code if hole is None else rows.source({hole: code})}) for words, hole, code in wrong]
+            alone = book if keeps else dict(book, ops={of: op})   # nothing is kept, so each operation stands by itself
+            others = {n: o for n, o in ops.items() if o['owner'] == name and n not in alone['ops']}
+            rest = versions.module(dict(book, ops=others), name) + '\n' if others else ''
+            rows = enclosure.Rows(alone, name, None if keeps else of)
+            wrong = enclosure.rivals(alone, name, rows)
+            change = [(words, {name: rest + (code if hole is None else rows.source({hole: code}))}) for words, hole, code in wrong]
         right = session('\n'.join(text.values()))
         if not keeps:
             right = lambda *g, all_=right: all_((of, *g))[0]
@@ -535,7 +539,7 @@ def suite(book, scope, together=TIED, tell=lambda state: None, stop=lambda: Fals
             no = [g for g in chosen if refused(answer[g])][:1]
             run = [two[0], *no, *two[1:], two[0]]
             tests.append(dict(of=of, calls=[given[g] for g in run], want=[answer[g] for g in run], text=text,
-                              shows=4, wrong=[(w, {name: c}) for w, c in versions.repeated(of, op)], keeps=False))
+                              shows=4, wrong=[(w, {name: rest + c}) for w, c in versions.repeated(of, op)], keeps=False))
             least += 1
     met, apart = 0, []
     for of in units if name == 'ROOT' and not open_ else ():
@@ -603,10 +607,12 @@ def closes(open_file, tests, paths=()):
                 target = Path(folder)/name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(code)
-            done = subprocess.run([sys.executable, '-B', '-c', ONE_BY_ONE, str(tests)], capture_output=True, text=True, cwd=folder,
-                                  env={**os.environ, 'PYTHONPATH': os.pathsep.join([folder, *map(str, paths)])}, preexec_fn=enclosure._idle)
+            work = subprocess.Popen([sys.executable, '-B', '-c', ONE_BY_ONE, str(tests)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                    cwd=folder, env={**os.environ, 'PYTHONPATH': os.pathsep.join([folder, *map(str, paths)])})
+            enclosure._idle(work.pid)
+            said = work.communicate()[0]
             try:
-                return {t for t, good in json.loads(done.stdout.splitlines()[-1]).items() if good}
+                return {t for t, good in json.loads(said.splitlines()[-1]).items() if good}
             except (IndexError, ValueError):
                 return set()
     return {row['row']: still for row in json.loads(Path(open_file).read_text()) for still in [
@@ -648,6 +654,9 @@ def write(book, scope, found, cases, out, whole):
     for number, t in enumerate(found['tests'], 1):
         test, scope_ = f'test_{number:02}', compiled('\n'.join(t['text'].values()))
         body += f"\n    def {test}(self):\n        \"\"\"{', '.join(came(t))}: {t['title']}\"\"\"\n"
+        if opening and not t['keeps']:                           # it keeps nothing: opened once, as its first example is
+            start = next((e['run'][0][1:] for e in book['examples'] if e['run'][0][0] == opening), ())
+            body += f'        self.app = {module(owner(opening))}.{versions.opened(ops[opening], start)}\n'
         steps = zip(t['calls'][0], t['want'][0][1]) if t['keeps'] else (
             ((t['of'], *given), want) for given, want in zip(t['calls'], t['want']))
         for step, ((of, *given), want) in enumerate(steps):
@@ -800,7 +809,8 @@ def perform(frame, tests=None, paths=(), active=lambda kind: None, stop=lambda: 
         folder.mkdir(parents=True, exist_ok=True)
         with (folder/'errors.txt').open('w+') as errors:
             work = subprocess.Popen([sys.executable, '-B', *map(str, command(frame))], stdout=errors, stderr=errors, cwd=folder,
-                                    env={**os.environ, 'PYTHONPATH': os.pathsep.join(map(str, paths))}, preexec_fn=enclosure._idle)
+                                    env={**os.environ, 'PYTHONPATH': os.pathsep.join(map(str, paths))})
+            enclosure._idle(work.pid)
             told = False
             try:
                 while work.poll() is None:

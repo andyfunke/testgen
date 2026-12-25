@@ -17,6 +17,40 @@ if READY:
     import mechanical
     import slices
 SCRIPT = ROOT/'mechanical.py'
+LABEL = '''# Label
+
+## Rules
+
+R01 • Label • label. A label starts from its options. `width(size)` answers twice the size. It is never more than 40.
+
+## Rows
+
+| Row | Operation | Kind | When | Declares | Positive | Adverse twin | Invariant twin | Witness | Unresolved | Source |
+|---|---|---|---|---|---|---|---|---|---|---|
+| R01.0-label | `create()` | Opening | - | `create(LaunchOptions(dataDir='data'))` | - | - | - | - | - | A label starts from its options. |
+| R01.1-label | `width(size)` | Part | - | `twice = size * 2` | `create(); width(3) -> 6` | `create(); width(4) -> 8` | `create(); width(5); width(3) -> 6` | val | - | `width(size)` answers twice the size. |
+| R01.2-label | `width(size)` | Calculation | - | `result = min(twice, 40)` | `create(); width(21) -> 40` | `create(); width(19) -> 38` | `create(); width(22) -> 40` | val | - | It is never more than 40. |
+
+### Shared types
+
+| Type | Definition |
+|---|---|
+| RefusalCode | `enum{invalid}` |
+| Refusal | `{code: RefusalCode; detail: string}` |
+| LaunchOptions | `{dataDir: string}` |
+
+### Typed ports
+
+| Port | Producer | Consumer | Operations |
+|---|---|---|---|
+| Label | label | ROOT | `width(size: int): int` |
+
+## Epochs
+
+| Epoch | Module | Contract |
+|---|---|---|
+| label | label.py | none ~ answers a width ~ R01 |
+'''
 
 
 @unittest.skipUnless(READY, 'set LEGIS, ARCHIMEDES and SUPERGIT')
@@ -72,6 +106,19 @@ class Mechanical(unittest.TestCase):
                 done = subprocess.run([sys.executable, '-B', '-m', 'unittest', 'discover', '-s', self.at/name],
                                       env={**os.environ, 'PYTHONPATH': str(self.at)}, capture_output=True, text=True)
                 self.assertEqual(done.returncode, code, done.stderr[-900:])
+
+    def test_a_feature_that_is_opened_and_keeps_nothing_gets_a_suite_that_opens_it(self):
+        slices.admit(LABEL, self.at/'ast', 'test')
+        tree, open_, sieve, _ = self.cases('card:label')
+        self.assertEqual((open_, sieve['verdict'], sieve['alive']), ([], 'closed', []))
+        (self.at/'record.json').write_text(json.dumps(mechanical.inventory('card:label', tree, 'source')))
+        self.run_('write', self.at/'ast', 'card:label', '--cases', self.at/'record.json', '--out', self.at/'tests')
+        (self.at/'contracts.py').write_text('class LaunchOptions:\n    def __init__(self, dataDir): self.dataDir = dataDir\n')
+        for right, code in (('min(size * 2, 40)', 0), ('min(size * 2, 41)', 1), ('size * 2', 1)):
+            (self.at/'label.py').write_text(f'class Label:\n    def width(self, size): return {right}\n\n\ndef create(options): return Label()\n')
+            done = subprocess.run([sys.executable, '-B', '-m', 'unittest', 'discover', '-s', self.at/'tests'],
+                                  env={**os.environ, 'PYTHONPATH': str(self.at)}, capture_output=True, text=True)
+            self.assertEqual(done.returncode, code, done.stderr[-500:])
 
     def test_a_faulty_row_is_open_by_name_and_goes_on_with_its_key_and_sentence(self):
         self.admit('parking', '150 * ceil(minutes / 30)', '100 * ceil(minutes / 30)')

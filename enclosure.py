@@ -56,7 +56,7 @@ class Rows:
 
     def __init__(self, book, name, only=None):
         self.ops, self.refuse = {n: o for n, o in book['ops'].items() if o['owner'] == name and only in (None, n)}, {'refuses', *book['refuse']}
-        self.fields, self.opening, self.kept = book['fields'], book['opening'], [*book['state'].get(name, {})]
+        self.fields, self.opening, self.kept = book['fields'], book['opening'] if book['opening'] in self.ops else None, [*book['state'].get(name, {})]
         self.compiled, self.work, scope = {}, 0, {}
         self.source = lambda holes=None: versions.module(book, name, holes)
         exec(self.source(), scope)
@@ -681,14 +681,16 @@ def prove(rows, wrong, found, cores=None):
 
 # ---- the enclosure
 
-def _idle():
-    """Only what the agents leave over. A stop is the parent's to answer."""
-    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+def _idle(pid=0):
+    """Only what the agents leave over. A stop is the parent's to answer. pid: a program just started; a function handed to
+    Popen instead would run between fork and exec, where a process with threads can stand still for good."""
+    if not pid:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
     try:
-        os.sched_setscheduler(0, os.SCHED_IDLE, os.sched_param(0))
+        os.sched_setscheduler(pid, os.SCHED_IDLE, os.sched_param(0))
     except (AttributeError, OSError):
         try:
-            os.nice(19)
+            os.setpriority(os.PRIO_PROCESS, pid, 19)
         except (AttributeError, OSError):
             pass
 
