@@ -13,12 +13,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_enclosure import READY, ROOT
 from test_built import CARD
 if READY:
+    from test_enclosure import ROWS
     import mechanical
     import slices
-SCRIPT = ROOT/'skills/legis/scripts/mechanical.py'
+SCRIPT = ROOT/'mechanical.py'
 
 
-@unittest.skipUnless(READY, 'Supergit and Horus are not beside Legis')
+@unittest.skipUnless(READY, 'set LEGIS, ARCHIMEDES and SUPERGIT')
 class Mechanical(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -26,7 +27,7 @@ class Mechanical(unittest.TestCase):
         self.at = Path(folder.name)
 
     def admit(self, spec, *change):
-        text = (ROOT/'tests/rows'/f'{spec}.md').read_text()
+        text = (ROWS/f'{spec}.md').read_text()
         self.assertTrue(not change or change[0] in text)
         slices.admit(text.replace(*change) if change else text, self.at/'ast', 'test')
 

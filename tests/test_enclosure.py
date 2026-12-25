@@ -1,21 +1,23 @@
 """The live enclosure: when it closes, what it leaves by name, and that it holds on any number of processors."""
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT/'skills/legis/scripts'))
-READY = all((ROOT/'skills'/m/'scripts').is_dir() for m in ('supergit', 'horus'))
+sys.path.insert(0, str(ROOT))
+READY = all(os.environ.get(name) for name in ('LEGIS', 'ARCHIMEDES', 'SUPERGIT'))
 if READY:
     import enclosure
     import mechanical
     import slices
+    ROWS = Path(os.environ['LEGIS']).resolve().parents[2]/'tests/rows'          # the rows Legis's own tests read
 
 
 def scope(spec, name):
     store = Path(tempfile.mkdtemp())/'ast'
-    slices.admit((ROOT/'tests/rows'/f'{spec}.md').read_text(), store, 'test')
+    slices.admit((ROWS/f'{spec}.md').read_text(), store, 'test')
     book = mechanical.opened(store, 'card:' + name)
     rows = enclosure.Rows(book, name)
     cases = [tuple(e['run']) if rows.kept else (tuple(e['run'][-1]),) for e in book['examples']]
@@ -26,7 +28,7 @@ def named(wrong, found, *endings):
     return sorted(wrong[i][0] for i, e in found['endings'].items() if e in endings)
 
 
-@unittest.skipUnless(READY, 'Supergit and Horus are not beside Legis')
+@unittest.skipUnless(READY, 'set LEGIS, ARCHIMEDES and SUPERGIT')
 class Enclosure(unittest.TestCase):
     def test_the_fee_and_the_fare_close_with_every_wrong_version_told(self):
         for spec, name in (('parking', 'Fee'), ('ride-card', 'Fare')):

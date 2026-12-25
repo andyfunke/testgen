@@ -15,12 +15,13 @@ others. SCOPE is card:NAME or ROOT. ROOT opens the joins, and takes each feature
 witness files of the frozen suites, refused when they came from other revisions than the store has.
 FILE is the frame's archimedes record. --whole writes the second set that ROOT needs.
 
-declarants.py reads the rules, versions.py makes every wrong version, enclosure.py empties the sieve of them on idle
-processors, andyfunke/archimedes chooses: reduce_cases merges inputs that no wrong version tells apart, decoder reads
+Legis reads: slices.py the pieces, declarants.py the rows, versions.py every wrong version of them. enclosure.py empties
+the sieve of them on idle processors. Archimedes chooses: reduce_cases merges inputs that no wrong version tells apart, decoder reads
 the choice back. The suite is closed when no wrong version is open. A SIGTERM ends the search with what it has. An
 open sentence is a cut, and so is a row with a survivor.
 
-A host calls perform(frame): one line for every step of this Testgen that Horus hands to the bound runner.
+A host calls perform(frame): one line for every step of this Testgen that Horus hands to the bound runner. engine.py
+with emit `tests` takes the same steps at once, for a caller that freezes nothing in between.
 """
 import argparse
 import ast
@@ -41,15 +42,13 @@ from collections import Counter
 from itertools import combinations
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
+import enclosure          # it knows where Legis and Archimedes stand
+import archimedes
 import declarants
-import enclosure
 import slices
 import versions
-sys.path.append(str(HERE.parents[1]/'horus/scripts'))
-import archimedes
 
 TIED = 3             # rows judged together in one run, unless --together says otherwise
 HEAD = '''import unittest

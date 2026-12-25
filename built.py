@@ -28,7 +28,8 @@ import unittest
 from collections import deque
 from pathlib import Path
 
-import enclosure
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import enclosure          # it knows where Legis stands
 import versions
 
 OTHER = {ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt,

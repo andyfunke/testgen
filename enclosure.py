@@ -25,8 +25,13 @@ import os
 import random
 import re
 import signal
+import sys
 from collections import deque
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from engine import place
+sys.path[1:1] = [str(place('LEGIS')), str(place('ARCHIMEDES').parent)]
 import versions
 
 BREAK = ('stops', None)

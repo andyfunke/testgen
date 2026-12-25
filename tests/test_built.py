@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_enclosure import READY, scope
 if READY:
     import built
+    from test_enclosure import ROWS
 
 FEE = '''def fee_cents(minutes):
     if type(minutes) is not int or minutes < 0:
@@ -76,7 +77,7 @@ class Fee(unittest.TestCase):
 '''
 
 
-@unittest.skipUnless(READY, 'Supergit and Horus are not beside Legis')
+@unittest.skipUnless(READY, 'set LEGIS, ARCHIMEDES and SUPERGIT')
 class Built(unittest.TestCase):
     def beside(self, spec, name, source, *change):
         rows = scope(spec, name)[1]
@@ -114,10 +115,9 @@ class Built(unittest.TestCase):
     def test_a_feature_that_is_opened_first_is_asked_through_its_opening(self):
         import mechanical
         import slices
-        rows = Path(__file__).resolve().parent/'rows'
-        feature = (rows/'weaving.py').read_text()
+        feature = (ROWS/'weaving.py').read_text()
         with tempfile.TemporaryDirectory() as at:
-            slices.admit((rows/'weaving-simulator.md').read_text(), Path(at)/'ast', 'test')
+            slices.admit((ROWS/'weaving-simulator.md').read_text(), Path(at)/'ast', 'test')
             book = mechanical.opened(Path(at)/'ast', 'card:weaving')
         contracts = types.ModuleType('contracts')
         for name, fields in dict(LaunchOptions=['dataDir', 'seed'], Deck=['hooks', 'name', 'rows'], Refusal=['code', ('detail', str, '')],
