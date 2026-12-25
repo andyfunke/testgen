@@ -1,5 +1,6 @@
 """The live enclosure: when it closes, what it leaves by name, and that it holds on any number of processors."""
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -72,6 +73,15 @@ class Enclosure(unittest.TestCase):
         _, rows, wrong, cases = scope('ride-card', 'Card')
         one, more = (enclosure.enclose(rows, wrong, cases, cores=n) for n in (1, 3))
         self.assertEqual(one, more)
+
+    def test_a_stop_ends_a_helper_that_has_only_just_begun(self):
+        slow = ("import os, signal, time, enclosure\n"
+                "signal.signal(signal.SIGTERM, lambda *_: None)\n"
+                "os.register_at_fork(after_in_child=lambda: time.sleep(.3))\n"
+                "with enclosure._pool(2):\n    pass\n"
+                "print(signal.pthread_sigmask(signal.SIG_BLOCK, ()))")
+        ran = subprocess.run([sys.executable, '-B', '-c', slow], cwd=Path(enclosure.__file__).parent, capture_output=True, text=True, timeout=30)
+        self.assertEqual((ran.returncode, ran.stdout), (0, 'set()\n'), ran.stderr)
 
     def test_the_shared_run_strikes_off_what_separate_runs_strike_off(self):
         _, rows, wrong, _ = scope('ride-card', 'Card')

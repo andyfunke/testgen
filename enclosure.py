@@ -661,7 +661,7 @@ def everywhere(rows, modules, cores=None):
         return None
     _shared, cores = rows, cores or processors()
     jobs = [(modules, n, first[k::cores * 4], rest) for n, (first, *rest) in ranges.items() for k in range(cores * 4)]
-    with multiprocessing.get_context('fork').Pool(cores, _idle) as pool:
+    with _pool(cores) as pool:
         late = pool.map(_proof, jobs, 1)
     return {i: min(part[i] for part in late if i in part) for i in modules if any(i in part for part in late)}
 
@@ -681,11 +681,22 @@ def prove(rows, wrong, found, cores=None):
 
 # ---- the enclosure
 
+def _pool(cores):
+    """Helpers that a stop always ends. Until a helper has left the parent's answer to a stop behind, the stop waits at
+    its door: heard before that, it would be the parent's note in the helper's memory, and nobody would ever end."""
+    before = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+    try:
+        return multiprocessing.get_context('fork').Pool(cores, _idle)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, before)
+
+
 def _idle(pid=0):
     """Only what the agents leave over. A stop is the parent's to answer. pid: a program just started; a function handed to
     Popen instead would run between fork and exec, where a process with threads can stand still for good."""
     if not pid:
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})
     try:
         os.sched_setscheduler(pid, os.SCHED_IDLE, os.sched_param(0))
     except (AttributeError, OSError):
@@ -753,7 +764,7 @@ def enclose(rows, wrong, cases=(), cores=None, tell=lambda state: None, stop=lam
         strike(steps, sieve.feed(steps))
     each = [i for i, (_, hole, _) in enumerate(wrong) if hole is not None]
     states, cores = [], cores or processors()
-    pool = multiprocessing.get_context('fork').Pool(cores, _idle) if sieve.alive or each and rows.kept else None
+    pool = _pool(cores) if sieve.alive or each and rows.kept else None
     try:
         flying, number, before = deque(), 0, 2 * len(wrong)
         while sieve.alive and 2 * len(sieve.alive) < before:    # blind, as long as a tree halves what is left
@@ -820,7 +831,7 @@ def shown(rows, wrong, told, runs, cores=None):
     """What each of these runs tells apart, among these wrong versions."""
     global _shared
     _shared = Sieve(rows, wrong), told
-    with multiprocessing.get_context('fork').Pool(cores or processors(), _idle) as pool:
+    with _pool(cores or processors()) as pool:
         return pool.map(_shown, runs)
 
 
