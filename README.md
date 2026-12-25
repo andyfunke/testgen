@@ -16,3 +16,5 @@ Horus is the rail: it hands out the job and runs the checks. Archimedes is the c
 Legis reads the rows and makes the wrong versions (`declarants.py`, `versions.py`).
 
 Tests: `ARCHIMEDES=.../archimedes.py LEGIS=.../legis/scripts SUPERGIT=.../supergit/hashing.py python3 -m unittest discover -s tests`
+
+`ARCHIMEDES` comes from [Archimedes](https://github.com/andyfunke/archimedes), `LEGIS` from [Legis](https://github.com/andyfunke/legis) (`skills/legis/scripts`) and `SUPERGIT` from [Supergit](https://github.com/andyfunke/supergit) (`skills/supergit/scripts/supergit/hashing.py`). The engine needs newer versions than those published so far: an `archimedes.py` with `fit` (after `f93c200`), a Legis with `declarants.py` and `versions.py` (after `606fa97`), and a `hashing.py` with `Names` (after `dc2b183`). With the published ones most tests fail.
